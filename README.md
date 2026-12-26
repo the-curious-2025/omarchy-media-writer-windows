@@ -15,7 +15,7 @@
 
 Think Rufus, but only for [Omarchy](https://omarchy.org/). Pick your hardware, plug in a USB drive and press Write. There is no image to hunt for and there are no settings to get wrong.
 
-This is an unofficial Windows port of [Omarchy Media Writer](https://github.com/TheLinuxITGuy/omarchy-media-writer) by TheLinuxITGuy, which runs on Linux only. The design and the idea are theirs.
+This is an unofficial Windows port of [Omarchy Media Writer](https://github.com/TheLinuxITGuy/omarchy-media-writer) by TheLinuxITGuy, which runs on Linux only. The idea and the flow are theirs.
 
 > [!NOTE]
 > Still being tested. So far it has only written to virtual disks, not to a real USB stick.
@@ -42,15 +42,17 @@ It can also write any other `.iso` or `.img` that is meant to be copied to a dri
 - The partition table is written last, after the rest was verified. A half-written drive never passes for a good one.
 - Only the part that writes to the drive gets administrator rights. The window and the downloads run as you.
 
-## Bring your theme
+## It looks like Omarchy
 
-It follows the light or dark setting of Windows. If you already have a favorite Omarchy theme, copy its `colors.toml` to `%APPDATA%\omarchy-media-writer` and the app changes within a couple of seconds.
+Square corners, a monospace font, thin lines and the logo in blocks. All 24 themes that come with Omarchy are built in. Press **T** and move through the list to try them on. If you made your own, put its `colors.toml` in `%APPDATA%\omarchy-media-writer` and it joins the list.
 
-| Tokyo Night | Catppuccin | Gruvbox |
+You can do everything from the keyboard: arrows to move, Enter to select, Esc to go back.
+
+| Catppuccin | Gruvbox | Hackerman |
 |:---:|:---:|:---:|
-| ![Tokyo Night](screenshots/themes/tokyo-night.png) | ![Catppuccin](screenshots/themes/catppuccin.png) | ![Gruvbox](screenshots/themes/gruvbox.png) |
-| **Hackerman** | **Lumon** | **Windows light** |
-| ![Hackerman](screenshots/themes/hackerman.png) | ![Lumon](screenshots/themes/lumon.png) | ![Windows light](screenshots/themes/light.png) |
+| ![Catppuccin](screenshots/themes/catppuccin.png) | ![Gruvbox](screenshots/themes/gruvbox.png) | ![Hackerman](screenshots/themes/hackerman.png) |
+| **Matte Black** | **Rose Pine** | **Lumon** |
+| ![Matte Black](screenshots/themes/matte-black.png) | ![Rose Pine](screenshots/themes/rose-pine.png) | ![Lumon](screenshots/themes/lumon.png) |
 
 ## Get it
 
@@ -85,4 +87,4 @@ OmarchyMediaWriter --list-drives     print the drives that can be written to
 
 ## License
 
-MIT, like the original. Not affiliated with Omarchy.
+MIT, like the original. The logo and the theme colors come from [Omarchy](https://github.com/basecamp/omarchy), also MIT ([notice](LICENSE-omarchy)). This project is not affiliated with Omarchy.
