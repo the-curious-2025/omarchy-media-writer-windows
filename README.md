@@ -54,13 +54,11 @@ It follows the light or dark setting of Windows. If you already have a favorite 
 
 ## Get it
 
-There is no release yet. To build it, clone the repo and run:
+Download `OmarchyMediaWriter.exe` from the [latest release](https://github.com/the-curious-2025/omarchy-media-writer-windows/releases/latest) and open it. There is nothing to install. You need 64-bit Windows 10 (1903 or newer) or Windows 11.
 
-```
-build.cmd
-```
+The app isn't signed, so Windows may warn you the first time. Choose **More info**, then **Run anyway**.
 
-It uses the C# compiler that already comes with Windows, so there is nothing to install first. The app lands in `dist\OmarchyMediaWriter.exe`. You need 64-bit Windows 10 (1903 or newer) or Windows 11.
+To build it yourself, clone the repo and run `build.cmd`. It uses the C# compiler that already comes with Windows, and the app lands in `dist`.
 
 ## If something goes wrong
 
