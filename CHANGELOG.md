@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (not released yet)
+## 0.1.0 beta (2026-12-27)
 
 First version for Windows, ported from Omarchy Media Writer for Linux.
 
