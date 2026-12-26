@@ -675,7 +675,11 @@ namespace OmarchyMediaWriter
         {
             var t = Centered(Text("", 13.5, "Fg"));
             t.Inlines.Clear();
-            t.Inlines.Add("Version " + AppInfo.Version + "\n\nWrite Omarchy to a USB drive. An unofficial Windows port of Omarchy Media Writer by TheLinuxITGuy, under the MIT license.\n\n");
+            t.Inlines.Add("Version " + AppInfo.Version + "\n\nWrite Omarchy to a USB drive. An unofficial Windows port of Omarchy Media Writer by TheLinuxITGuy, under the MIT license.\n\nWindows port by ");
+            var me = new Hyperlink(new Run("the-curious"));
+            Hyperlinked(me, AppInfo.Author);
+            t.Inlines.Add(me);
+            t.Inlines.Add("\n\n");
             var a = new Hyperlink(new Run("Original project"));
             var b = new Hyperlink(new Run("Omarchy"));
             Hyperlinked(a, AppInfo.Upstream);

@@ -15,6 +15,8 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Omarchy Media Writer")]
 [assembly: AssemblyProduct("Omarchy Media Writer for Windows")]
+[assembly: AssemblyCompany("the-curious")]
+[assembly: AssemblyCopyright("Windows port by the-curious, https://github.com/the-curious-2025")]
 [assembly: AssemblyVersion("0.1.0.0")]
 [assembly: AssemblyFileVersion("0.1.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
