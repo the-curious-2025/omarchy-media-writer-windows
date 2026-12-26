@@ -17,8 +17,8 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Omarchy Media Writer for Windows")]
 [assembly: AssemblyCompany("the-curious")]
 [assembly: AssemblyCopyright("Windows port by the-curious, https://github.com/the-curious-2025")]
-[assembly: AssemblyVersion("0.1.0.0")]
-[assembly: AssemblyFileVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.2.0.0")]
+[assembly: AssemblyFileVersion("0.2.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace OmarchyMediaWriter
@@ -79,64 +79,123 @@ namespace OmarchyMediaWriter
     }
 
     /// <summary>
-    /// Follows the light or dark setting of Windows. An Omarchy colors.toml in
-    /// %APPDATA%\omarchy-media-writer takes over if there is one.
+    /// Omarchy's own themes. The choice is kept in %APPDATA%\omarchy-media-writer\theme.txt,
+    /// and a colors.toml in the same folder shows up as one more theme.
     /// </summary>
     static class Theme
     {
-        static string last;
+        public const string Custom = "colors.toml", Default = "tokyo-night";
+        static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "omarchy-media-writer");
+        static readonly Dictionary<string, Dictionary<string, string>> builtIn = Load();
+        static Application app;
+        static string applied;
+        public static string Current { get; private set; }
         public static bool Dark { get; private set; }
         public static event Action Changed = delegate { };
 
-        public static void Install(Application app)
+        static Dictionary<string, Dictionary<string, string>> Load()
         {
-            Apply(app);
+            var all = new Dictionary<string, Dictionary<string, string>>();
+            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Themes.txt"))
+            using (var r = new StreamReader(s))
+            {
+                string[] keys = { "mode", "accent", "background", "foreground", "red", "green" };
+                string line;
+                while ((line = r.ReadLine()) != null)
+                {
+                    if (line == "" || line[0] == '#') continue;
+                    var p = line.Split(' ');
+                    all[p[0]] = keys.Select((k, i) => new { k, v = p[i + 1] }).ToDictionary(x => x.k, x => x.v);
+                }
+            }
+            return all;
+        }
+
+        static string CustomText()
+        {
+            try { return File.ReadAllText(Path.Combine(Dir, Custom)); } catch (Exception) { return null; }
+        }
+
+        public static List<string> Names()
+        {
+            var n = builtIn.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
+            if (CustomText() != null) n.Insert(0, Custom);
+            return n;
+        }
+
+        public static string Title(string name)
+        {
+            return name == Custom ? "Your colors.toml" : string.Join(" ", name.Split('-').Select(w => char.ToUpperInvariant(w[0]) + w.Substring(1)));
+        }
+
+        public static Color[] Swatch(string name)
+        {
+            var c = Colors(name);
+            return new[] { "background", "foreground", "accent", "green", "red" }.Select(k => Parse(c[k])).ToArray();
+        }
+
+        public static void Install(Application a)
+        {
+            app = a;
+            string name = null;
+            try { name = File.ReadAllText(Path.Combine(Dir, "theme.txt")).Trim(); } catch (Exception) { }
+            if (name == null || !Names().Contains(name)) name = CustomText() != null ? Custom : Default;
+            Apply(name);
             var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-            t.Tick += delegate { Apply(app); };
+            t.Tick += delegate { if (Current == Custom) Apply(Custom); };
             t.Start();
         }
 
-        static void Apply(Application app)
+        public static void Save()
         {
-            object v = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1);
-            bool dark = v is int && (int)v == 0;
-            string text = "";
             try
             {
-                string f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "omarchy-media-writer", "colors.toml");
-                if (File.Exists(f)) text = File.ReadAllText(f);
+                Directory.CreateDirectory(Dir);
+                File.WriteAllText(Path.Combine(Dir, "theme.txt"), Current);
             }
-            catch (IOException) { }
-            if (last == dark + text) return;
-            last = dark + text;
+            catch (Exception) { }
+        }
 
-            var c = new Dictionary<string, string>();
-            foreach (Match m in Regex.Matches(text, "^\\s*(\\w+)\\s*=\\s*[\"']([^\"']*)[\"']", RegexOptions.Multiline))
-                c[m.Groups[1].Value] = m.Groups[2].Value;
-            if (c.ContainsKey("mode")) dark = c["mode"] != "light";
-            Dark = dark;
+        static Color Parse(string s) { return (Color)ColorConverter.ConvertFromString(s); }
 
-            Func<string, string, Color> get = (key, def) =>
-                (Color)ColorConverter.ConvertFromString(c.ContainsKey(key) && Regex.IsMatch(c[key], "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$") ? c[key] : def);
-            Color bg = get("background", dark ? "#121212" : "#FAFAFA"), fg = get("foreground", dark ? "#CFCFCF" : "#2B2B2B");
-            Color accent = get(c.ContainsKey("accent") ? "accent" : "blue", dark ? "#E68E0D" : "#B86200");
-            Color card = get("lighter_background", dark ? "#1E1E1E" : "#FFFFFF"), red = get("red", dark ? "#E5484D" : "#C62828");
-            Set(app, "Bg", bg);
-            Set(app, "Fg", fg);
-            Set(app, "Dim", Mix(fg, bg, dark ? 0.42 : 0.32));
-            Set(app, "Card", card);
-            Set(app, "Dialog", Mix(card, fg, dark ? 0.06 : 0));
-            Set(app, "Line", Mix(bg, fg, 0.10));
-            Set(app, "Track", Mix(bg, fg, 0.22));
-            Set(app, "Accent", accent);
-            Set(app, "AccentSoft", Mix(card, accent, 0.18));
-            Set(app, "OnAccent", get("background", dark ? "#121212" : "#FFFFFF"));
-            Set(app, "Red", red);
-            Set(app, "Green", get("green", dark ? "#6FDD9B" : "#1E8449"));
+        /// <summary>The colors of a theme. What a colors.toml leaves out comes from the default theme.</summary>
+        static Dictionary<string, string> Colors(string name)
+        {
+            if (name != Custom) return builtIn[name];
+            var c = new Dictionary<string, string>(builtIn[Default]);
+            bool accent = false;
+            foreach (Match m in Regex.Matches(CustomText() ?? "", "^\\s*(\\w+)\\s*=\\s*[\"']([^\"']*)[\"']", RegexOptions.Multiline))
+            {
+                string k = m.Groups[1].Value, v = m.Groups[2].Value;
+                if (k != "mode" && !Regex.IsMatch(v, "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")) continue;
+                if (k == "accent") accent = true;
+                if (k == "blue" && !accent) c["accent"] = v;
+                c[k] = v;
+            }
+            return c;
+        }
+
+        public static void Apply(string name)
+        {
+            var c = Colors(name);
+            string state = string.Join(" ", c.Values);
+            Current = name;
+            if (state == applied) return;
+            applied = state;
+            Dark = c["mode"] != "light";
+            Color bg = Parse(c["background"]), fg = Parse(c["foreground"]);
+            Set("Bg", bg);
+            Set("Fg", fg);
+            Set("Dim", Mix(fg, bg, 0.3));
+            Set("Card", Mix(bg, fg, 0.04));
+            Set("Track", Mix(bg, fg, 0.25));
+            Set("Accent", Parse(c["accent"]));
+            Set("Red", Parse(c["red"]));
+            Set("Green", Parse(c["green"]));
             Changed();
         }
 
-        static void Set(Application app, string key, Color c)
+        static void Set(string key, Color c)
         {
             var b = new SolidColorBrush(c);
             b.Freeze();

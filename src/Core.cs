@@ -19,7 +19,7 @@ namespace OmarchyMediaWriter
 {
     public static class AppInfo
     {
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
         public const string UserAgent = "omarchy-media-writer-windows/" + Version;
         public const string Author = "https://github.com/the-curious-2025";
         public const string Upstream = "https://github.com/TheLinuxITGuy/omarchy-media-writer";

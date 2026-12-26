@@ -9,5 +9,5 @@ if "%1"=="test" (
   dist\tests.exe
   exit /b
 )
-"%FW%\csc.exe" /nologo /codepage:65001 /optimize /platform:x64 /target:winexe /out:dist\OmarchyMediaWriter.exe /win32icon:data\app.ico /win32manifest:data\app.manifest /resource:src\Styles.xaml,Styles.xaml /resource:data\app.ico,app.ico %REFS% src\Program.cs src\MainWindow.cs src\Core.cs src\Disks.cs || exit /b 1
+"%FW%\csc.exe" /nologo /codepage:65001 /optimize /platform:x64 /target:winexe /out:dist\OmarchyMediaWriter.exe /win32icon:data\app.ico /win32manifest:data\app.manifest /resource:src\Styles.xaml,Styles.xaml /resource:data\app.ico,app.ico /resource:src\Themes.txt,Themes.txt /resource:src\Logo.txt,Logo.txt %REFS% src\Program.cs src\MainWindow.cs src\Drawing.cs src\Core.cs src\Disks.cs || exit /b 1
 echo Built dist\OmarchyMediaWriter.exe

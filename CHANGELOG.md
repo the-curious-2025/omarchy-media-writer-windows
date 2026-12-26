@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 beta (2026-12-27)
+
+- A new look, modeled on the Omarchy desktop, with a new pixel icon
+- All the themes that come with Omarchy, on the T key. This replaces following the light or dark setting of Windows
+- Arrows, Enter and Esc work everywhere
+
 ## 0.1.0 beta (2026-12-27)
 
 First version for Windows, ported from Omarchy Media Writer for Linux.

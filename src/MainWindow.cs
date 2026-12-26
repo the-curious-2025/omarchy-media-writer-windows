@@ -46,13 +46,12 @@ namespace OmarchyMediaWriter
         // Drives, shown on both the write and the restore page
         readonly StackPanel[] driveLists = { new StackPanel(), new StackPanel() };
         List<Drive> drives = new List<Drive>();
-        bool drivesLoaded, refreshing, refreshAgain, showHardDisks;
+        bool drivesLoaded, refreshing, refreshAgain, showHardDisks, toggled;
         string selected;
         // Progress
         readonly StackPanel runningView, resultView, steps, resultButtons;
         readonly TextBlock stageText, percent, detail, note, resultIcon, resultTitle, resultBody;
-        readonly ColumnDefinition barDone, barRest;
-        readonly Border barFill;
+        readonly BlockBar bar;
         readonly Button cancelBtn;
         readonly List<Tuple<Stage[], TextBlock, TextBlock, StackPanel>> stepRows = new List<Tuple<Stage[], TextBlock, TextBlock, StackPanel>>();
 
@@ -61,7 +60,7 @@ namespace OmarchyMediaWriter
         Job lastJob;
         Reporter reporter;
         bool running, closing;
-        Action overlayCancel;
+        Action overlayCancel, closeOverlay;
 
         // ---------------------------------------------------------------- helpers
 
@@ -117,8 +116,8 @@ namespace OmarchyMediaWriter
             if (color != null)
             {
                 Res(b, BackgroundProperty, color);
-                if (color == "Accent") Res(b, ForegroundProperty, "OnAccent");
-                else b.Foreground = Brushes.White;
+                Res(b, BorderBrushProperty, color);
+                Res(b, ForegroundProperty, "Bg");
             }
             b.Click += delegate { click(); };
             return b;
@@ -136,8 +135,10 @@ namespace OmarchyMediaWriter
 
         static UIElement Badge(string glyph)
         {
-            var b = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 0, 13, 0), Child = Glyph(glyph, 20, "Accent") };
-            return Res(b, Border.BackgroundProperty, "AccentSoft");
+            var g = Glyph(glyph, 20, "Accent");
+            g.Width = 26;
+            g.Margin = new Thickness(0, 0, 14, 0);
+            return g;
         }
 
         static DockPanel RowContent(UIElement prefix, string head, string sub, string meta, string suffix)
@@ -153,13 +154,13 @@ namespace OmarchyMediaWriter
             }
             if (meta != null)
             {
-                var m = Text(meta, 14, "Dim");
+                var m = Text(meta, 12.5, "Dim");
                 m.VerticalAlignment = VerticalAlignment.Center;
                 m.Margin = new Thickness(10, 0, 0, 0);
                 DockPanel.SetDock(m, Dock.Right);
                 d.Children.Add(m);
             }
-            var s = Stack(Text(head, 14.5, "Fg"), Text(sub, 12.5, "Dim"));
+            var s = Stack(Text(head, 14, "Fg", true), Text(sub, 12, "Dim"));
             s.VerticalAlignment = VerticalAlignment.Center;
             d.Children.Add(s);
             return d;
@@ -202,19 +203,18 @@ namespace OmarchyMediaWriter
             var b = new Border { Child = r, BorderThickness = new Thickness(0, s.Children.Count == 0 ? 0 : 1, 0, 0) };
             // The line belongs to the row, so it goes away with it.
             b.SetBinding(VisibilityProperty, new System.Windows.Data.Binding("Visibility") { Source = r });
-            s.Children.Add(Res(b, Border.BorderBrushProperty, "Bg"));
+            s.Children.Add(Res(b, Border.BorderBrushProperty, "Track"));
         }
 
         static Border CardAround(UIElement child)
         {
-            var c = new Border { CornerRadius = new CornerRadius(12), Child = child };
-            c.SizeChanged += delegate { child.Clip = new RectangleGeometry(new Rect(0, 0, c.ActualWidth, c.ActualHeight), 12, 12); };
-            return Res(c, Border.BackgroundProperty, "Card");
+            var c = new Border { BorderThickness = new Thickness(1), Child = child };
+            return Res(Res(c, Border.BackgroundProperty, "Card"), Border.BorderBrushProperty, "Track");
         }
 
         static TextBlock Heading(string s, double top)
         {
-            var t = Text(s, 14.5, "Fg", true);
+            var t = Text(s, 12.5, "Dim", true);
             t.Margin = new Thickness(2, top, 0, 10);
             return t;
         }
@@ -227,14 +227,6 @@ namespace OmarchyMediaWriter
             return new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
         }
 
-        static UIElement HeroIcon()
-        {
-            var line = Res(new Border { Height = 4, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(4, 0, 4, 4) }, Border.BackgroundProperty, "Accent");
-            var inner = Res(new Border { CornerRadius = new CornerRadius(4), Child = line }, Border.BackgroundProperty, "Bg");
-            var b = new Border { Width = 66, Height = 58, CornerRadius = new CornerRadius(12), Padding = new Thickness(9, 9, 9, 13), Child = inner, Margin = new Thickness(0, 10, 0, 12) };
-            return Centered(Res(b, Border.BackgroundProperty, "Accent"));
-        }
-
         // ---------------------------------------------------------------- build
 
         public MainWindow(string openFile)
@@ -242,12 +234,12 @@ namespace OmarchyMediaWriter
             Title = "Omarchy Media Writer";
             Width = 640;
             Height = Math.Min(800, SystemParameters.WorkArea.Height - 20);
-            MinWidth = 420;
+            MinWidth = 520;
             MinHeight = 480;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
-            FontFamily = new FontFamily("Segoe UI");
+            FontFamily = new FontFamily("JetBrainsMono Nerd Font, JetBrains Mono, Cascadia Mono, Consolas");
             UseLayoutRounding = true;
-            WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 46, GlassFrameThickness = new Thickness(0, 1, 0, 0), CornerRadius = new CornerRadius(0), ResizeBorderThickness = new Thickness(6) });
+            WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 46, GlassFrameThickness = new Thickness(0), CornerRadius = new CornerRadius(0), ResizeBorderThickness = new Thickness(6) });
             Res(this, BackgroundProperty, "Bg");
             try
             {
@@ -258,19 +250,20 @@ namespace OmarchyMediaWriter
 
             // Header
             back = IconButton("\uE72B", "Back", Pop);
-            about = IconButton("\uE946", "About", About);
+            about = IconButton("\uE946", "About (F1)", About);
+            var theme = IconButton("\uE790", "Theme (T)", PickTheme);
             maxBtn = IconButton("\uE922", "Maximize", delegate { WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; });
-            title = Centered(Text("", 14, "Fg", true));
+            title = Centered(Text("", 13, "Fg", true));
             title.VerticalAlignment = VerticalAlignment.Center;
             title.TextWrapping = TextWrapping.NoWrap;
             back.HorizontalAlignment = HorizontalAlignment.Left;
             back.Margin = new Thickness(8, 0, 0, 0);
-            about.FontSize = 16;
-            foreach (var b in new[] { maxBtn }) b.FontSize = 10;
+            about.FontSize = theme.FontSize = 15;
             var min = IconButton("\uE921", "Minimize", delegate { WindowState = WindowState.Minimized; });
             var close = IconButton("\uE8BB", "Close", Close);
-            min.FontSize = close.FontSize = 10;
-            var right = Stack(about, min, maxBtn, close);
+            min.FontSize = maxBtn.FontSize = close.FontSize = 10;
+            min.IsTabStop = maxBtn.IsTabStop = close.IsTabStop = false;
+            var right = Stack(theme, about, min, maxBtn, close);
             right.Orientation = Orientation.Horizontal;
             right.HorizontalAlignment = HorizontalAlignment.Right;
             right.Margin = new Thickness(0, 0, 8, 0);
@@ -280,34 +273,45 @@ namespace OmarchyMediaWriter
             header.Children.Add(right);
 
             toastText = Text("", 13.5, "Fg");
-            toast = new Border { Child = toastText, CornerRadius = new CornerRadius(18), Padding = new Thickness(18, 9, 18, 9), Margin = new Thickness(24), VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Visibility = Visibility.Collapsed, BorderThickness = new Thickness(1) };
-            Res(Res(toast, Border.BackgroundProperty, "Dialog"), Border.BorderBrushProperty, "Track");
+            toast = new Border { Child = toastText, Padding = new Thickness(16, 9, 16, 9), Margin = new Thickness(24, 24, 24, 44), VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Visibility = Visibility.Collapsed, BorderThickness = new Thickness(1) };
+            Res(Res(toast, Border.BackgroundProperty, "Bg"), Border.BorderBrushProperty, "Accent");
             toastTimer.Tick += delegate { toastTimer.Stop(); toast.Visibility = Visibility.Collapsed; };
 
             var body = new DockPanel();
             DockPanel.SetDock(header, Dock.Top);
             body.Children.Add(header);
+            var keys = Centered(Text("↑↓ move   enter select   esc back   t theme", 11.5, "Dim"));
+            keys.Margin = new Thickness(0, 7, 0, 9);
+            DockPanel.SetDock(keys, Dock.Bottom);
+            body.Children.Add(keys);
             body.Children.Add(host);
             var root = new Grid();
             root.Children.Add(body);
             root.Children.Add(toast);
             root.Children.Add(overlay);
             KeyboardNavigation.SetTabNavigation(overlay, KeyboardNavigationMode.Cycle);
-            Content = root;
+            // Like a window on the Omarchy desktop: a line in the accent color, gray when another window is in front.
+            var frame = new Border { BorderThickness = new Thickness(2), Child = root };
+            Res(frame, Border.BorderBrushProperty, "Accent");
+            Activated += delegate { Res(frame, Border.BorderBrushProperty, "Accent"); };
+            Deactivated += delegate { Res(frame, Border.BorderBrushProperty, "Track"); };
+            Content = frame;
             StateChanged += delegate
             {
                 bool max = WindowState == WindowState.Maximized;
-                root.Margin = new Thickness(max ? 7 : 0);
+                frame.Margin = new Thickness(max ? 7 : 0);
                 maxBtn.Content = max ? "\uE923" : "\uE922";
             };
 
             // Home
-            var sub = Centered(Text("Pick your hardware, plug in a USB drive and write. The image is downloaded, checked and verified for you.", 14, "Dim"));
+            var sub = Centered(Text("Pick your hardware, plug in a USB drive and write. The image is downloaded, checked and verified for you.", 12.5, "Dim"));
             listStatus = Centered(Text("Checking omarchy.org for the latest release…", 12, "Dim"));
             listStatus.Margin = new Thickness(0, 18, 0, 0);
+            var logo = Centered(new Logo { Margin = new Thickness(0, 6, 0, 16) });
+            AutomationProperties.SetName(logo, "Omarchy");
             var home = Stack(
-                HeroIcon(),
-                Centered(Text("Make an Omarchy USB drive", 25, "Fg", true)),
+                logo,
+                Centered(Text("Make an Omarchy USB drive", 18, "Fg", true)),
                 sub,
                 Heading("Choose your hardware", 24),
                 CardAround(editionRows),
@@ -360,19 +364,12 @@ namespace OmarchyMediaWriter
             };
 
             // Progress
-            stageText = Centered(Text("", 20, "Fg", true));
+            stageText = Centered(Text("", 18, "Fg", true));
             percent = Centered(Text("", 52, "Accent", true));
             detail = Centered(Text("", 13.5, "Dim"));
             note = Centered(Text("", 12.5, "Fg"));
             detail.Margin = note.Margin = new Thickness(0, 10, 0, 0);
-            barDone = new ColumnDefinition();
-            barRest = new ColumnDefinition();
-            var barGrid = new Grid();
-            barGrid.ColumnDefinitions.Add(barDone);
-            barGrid.ColumnDefinitions.Add(barRest);
-            barFill = Res(new Border { CornerRadius = new CornerRadius(5) }, Border.BackgroundProperty, "Accent");
-            barGrid.Children.Add(barFill);
-            var bar = Res(new Border { Height = 10, CornerRadius = new CornerRadius(5), Child = barGrid, Margin = new Thickness(0, 10, 0, 0) }, Border.BackgroundProperty, "Track");
+            bar = new BlockBar { Margin = new Thickness(0, 10, 0, 4) };
             steps = Centered(new StackPanel { Margin = new Thickness(0, 28, 0, 0) });
             cancelBtn = Pill("Cancel", null, delegate
             {
@@ -384,9 +381,9 @@ namespace OmarchyMediaWriter
             });
             runningView = Stack(stageText, percent, bar, detail, note, steps, Buttons(cancelBtn));
             resultIcon = Glyph("", 72, "Green");
-            resultTitle = Centered(Text("", 25, "Fg", true));
+            resultTitle = Centered(Text("", 20, "Fg", true));
             resultTitle.Margin = new Thickness(0, 18, 0, 8);
-            resultBody = Centered(Text("", 14, "Fg"));
+            resultBody = Centered(Text("", 13, "Fg"));
             resultButtons = Buttons();
             resultView = Stack(resultIcon, resultTitle, resultBody, resultButtons);
             progressPage = new PageInfo { View = Scroll(Stack(runningView, resultView), 440, true) };
@@ -417,19 +414,33 @@ namespace OmarchyMediaWriter
                 if (openFile != null) OpenFile(openFile);
             };
             Closing += OnClosingWindow;
+            KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
             PreviewKeyDown += (s, e) =>
             {
-                if (e.Key != Key.Escape) return;
-                if (overlay.Visibility == Visibility.Visible) overlayCancel(); else Pop();
+                bool dialog = overlay.Visibility == Visibility.Visible;
+                var focused = Keyboard.FocusedElement as UIElement;
+                if (Keyboard.Modifiers != ModifierKeys.None) return;
+                if (e.Key == Key.Escape) { if (dialog) overlayCancel(); else Pop(); }
+                else if ((e.Key == Key.Down || e.Key == Key.Up) && focused != null)
+                    focused.MoveFocus(new TraversalRequest(e.Key == Key.Down ? FocusNavigationDirection.Next : FocusNavigationDirection.Previous));
+                else if (e.Key == Key.Enter && focused is CheckBox)
+                {
+                    var c = (CheckBox)focused;
+                    c.IsChecked = c.IsChecked != true;
+                    c.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                }
+                else if (e.Key == Key.T && !dialog) PickTheme();
+                else if (e.Key == Key.F1 && !dialog) About();
+                else return;
                 e.Handled = true;
             };
         }
 
         static FrameworkElement Status(string glyph, string head, string text, params UIElement[] rest)
         {
-            var h = Centered(Text(head, 25, "Fg", true));
+            var h = Centered(Text(head, 20, "Fg", true));
             h.Margin = new Thickness(0, 14, 0, 8);
-            var t = Centered(Text(text, 14, "Fg"));
+            var t = Centered(Text(text, 13, "Fg"));
             t.Margin = new Thickness(0, 0, 0, 24);
             var s = Stack(Glyph(glyph, 64, "Accent"), h, t);
             foreach (var r in rest) s.Children.Add(r);
@@ -489,7 +500,17 @@ namespace OmarchyMediaWriter
             if (!animate) return;
             host.Children.Clear();
             host.Children.Add(p.View);
-            p.View.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+            p.View.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)));
+            // Start on the first row, except where Enter would cancel a running job.
+            if (p != progressPage) FocusFirst(p.View);
+        }
+
+        void FocusFirst(FrameworkElement e)
+        {
+            Dispatcher.BeginInvoke((Action)delegate
+            {
+                if (overlay.Visibility != Visibility.Visible) e.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+            }, DispatcherPriority.ContextIdle);
         }
 
         void Toast(string s, int secs)
@@ -610,16 +631,19 @@ namespace OmarchyMediaWriter
             int hidden = drives.Count(d => !d.Removable);
             foreach (var panel in driveLists)
             {
+                bool hadFocus = panel.IsKeyboardFocusWithin;
                 panel.Children.Clear();
                 foreach (var x in shown)
                 {
                     var d = x;
                     bool on = d.Key == selected;
-                    var g = Glyph(on ? "\uECCB" : "\uECCA", 18, on ? "Accent" : "Dim");
-                    g.Margin = new Thickness(2, 0, 14, 0);
+                    var g = Text(on ? "[x]" : "[ ]", 15, on ? "Accent" : "Dim", true);
+                    g.VerticalAlignment = VerticalAlignment.Center;
+                    g.Margin = new Thickness(0, 0, 14, 0);
                     var row = Row(g, d.Title, d.Where + (d.Removable ? "" : "  ·  External hard disk"), null, null, delegate { selected = d.Key; ShowDrives(); });
                     AutomationProperties.SetItemStatus(row, on ? "Selected" : "Not selected");
                     AddRow(panel, row);
+                    if (hadFocus && on && !toggled) row.Focus();
                 }
                 if (shown.Count == 0)
                 {
@@ -634,8 +658,9 @@ namespace OmarchyMediaWriter
                     var c = new CheckBox { IsChecked = showHardDisks, Content = RowContent(null, "Show external hard disks", hidden + (hidden == 1 ? " is" : " are") + " connected. Hidden so a backup disk isn't erased by mistake.", null, null) };
                     Res(c, StyleProperty, "Switch");
                     AutomationProperties.SetName(c, "Show external hard disks");
-                    c.Click += delegate { showHardDisks = c.IsChecked == true; ShowDrives(); };
+                    c.Click += delegate { showHardDisks = c.IsChecked == true; toggled = true; ShowDrives(); toggled = false; };
                     AddRow(panel, c);
+                    if (hadFocus && toggled) c.Focus();
                 }
             }
             UpdateButtons();
@@ -653,22 +678,58 @@ namespace OmarchyMediaWriter
 
         // ---------------------------------------------------------------- dialogs
 
-        void Dialog(string head, UIElement body, string no, string yes, string color, Action then)
+        void Dialog(string head, UIElement body, string no, string yes, string color, Action then, UIElement focus = null, Action cancelled = null)
         {
-            Action close = delegate { overlay.Visibility = Visibility.Collapsed; overlay.Children.Clear(); };
-            overlayCancel = close;
-            var h = Centered(Text(head, 19, "Fg", true));
+            var before = Keyboard.FocusedElement;
+            closeOverlay = delegate
+            {
+                overlay.Visibility = Visibility.Collapsed;
+                overlay.Children.Clear();
+                if (before != null) before.Focus();
+            };
+            overlayCancel = delegate { if (cancelled != null) cancelled(); closeOverlay(); };
+            var h = Centered(Text(head, 16, "Fg", true));
             h.Margin = new Thickness(0, 0, 0, 10);
-            var cancel = Pill(no, null, close);
-            Res(cancel, BackgroundProperty, "Track");
+            var cancel = Pill(no, null, overlayCancel);
             var buttons = Buttons(cancel);
-            if (yes != null) buttons.Children.Add(Pill(yes, color, delegate { close(); then(); }));
-            var box = Res(new Border { CornerRadius = new CornerRadius(16), Padding = new Thickness(26, 24, 26, 18), MaxWidth = 430, Margin = new Thickness(24), Child = Stack(h, body, buttons), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center }, Border.BackgroundProperty, "Dialog");
+            if (yes != null) buttons.Children.Add(Pill(yes, color, delegate { closeOverlay(); then(); }));
+            var box = Res(new Border { BorderThickness = new Thickness(2), Padding = new Thickness(26, 22, 26, 18), MaxWidth = 440, Margin = new Thickness(24), Child = Stack(h, body, buttons), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center }, Border.BackgroundProperty, "Bg");
+            Res(box, Border.BorderBrushProperty, "Accent");
             overlay.Children.Clear();
             overlay.Children.Add(new Border { Background = Brushes.Black, Opacity = 0.55 });
             overlay.Children.Add(box);
             overlay.Visibility = Visibility.Visible;
-            Dispatcher.BeginInvoke((Action)delegate { cancel.Focus(); }, DispatcherPriority.Input);
+            Dispatcher.BeginInvoke((Action)delegate { (focus ?? cancel).Focus(); }, DispatcherPriority.Input);
+        }
+
+        /// <summary>Moving through the list tries each theme on. Enter or a click keeps it, Esc goes back.</summary>
+        void PickTheme()
+        {
+            string before = Theme.Current;
+            var rows = new StackPanel();
+            UIElement current = null;
+            foreach (string x in Theme.Names())
+            {
+                string name = x;
+                var colors = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                foreach (var c in Theme.Swatch(name)) colors.Children.Add(new Border { Width = 14, Height = 14, Background = new SolidColorBrush(c) });
+                var line = new DockPanel();
+                var edge = Res(new Border { BorderThickness = new Thickness(1), Child = colors }, Border.BorderBrushProperty, "Track");
+                DockPanel.SetDock(edge, Dock.Right);
+                line.Children.Add(edge);
+                line.Children.Add(Text(Theme.Title(name), 13.5, "Fg", name == before));
+                var b = new Button { Content = line };
+                Res(b, StyleProperty, "Row");
+                b.MinHeight = 34;
+                b.Padding = new Thickness(14, 5, 14, 5);
+                AutomationProperties.SetName(b, "Theme " + Theme.Title(name));
+                b.GotKeyboardFocus += delegate { Theme.Apply(name); };
+                b.Click += delegate { Theme.Apply(name); Theme.Save(); closeOverlay(); };
+                rows.Children.Add(b);
+                if (name == before) current = b;
+            }
+            var list = new ScrollViewer { Content = rows, MaxHeight = 400, Width = 340, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+            Dialog("Theme", CardAround(list), "Cancel", null, null, null, current, delegate { Theme.Apply(before); });
         }
 
         void About()
@@ -762,9 +823,9 @@ namespace OmarchyMediaWriter
             stepRows.Clear();
             foreach (var s in list)
             {
-                var icon = Glyph("\uEA3A", 14, "Fg");
-                icon.Width = 26;
-                var label = Text(s.Item1, 14.5, "Fg");
+                var icon = Text("[ ]", 14, "Fg", true);
+                icon.Width = 40;
+                var label = Text(s.Item1, 14, "Fg");
                 var row = Stack(icon, label);
                 row.Orientation = Orientation.Horizontal;
                 row.Margin = new Thickness(0, 4, 0, 4);
@@ -772,21 +833,6 @@ namespace OmarchyMediaWriter
                 steps.Children.Add(row);
                 stepRows.Add(Tuple.Create(s.Item2, icon, label, row));
             }
-        }
-
-        void Bar(double f)
-        {
-            barFill.BeginAnimation(OpacityProperty, null);
-            f = Math.Max(0, Math.Min(1, f));
-            barDone.Width = new GridLength(f, GridUnitType.Star);
-            barRest.Width = new GridLength(1 - f, GridUnitType.Star);
-        }
-
-        void Pulse()
-        {
-            if (barRest.Width.Value == 0 && barFill.HasAnimatedProperties) return;
-            Bar(1);
-            barFill.BeginAnimation(OpacityProperty, new DoubleAnimation(0.2, 0.8, TimeSpan.FromSeconds(0.8)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
         }
 
         void Start(Job job)
@@ -798,7 +844,7 @@ namespace OmarchyMediaWriter
             resultView.Visibility = Visibility.Collapsed;
             stageText.Text = "Starting…";
             percent.Text = "0%";
-            Bar(0);
+            bar.Set(0);
             detail.Text = note.Text = "";
             cancelBtn.Content = "Cancel";
             cancelBtn.IsEnabled = true;
@@ -832,13 +878,13 @@ namespace OmarchyMediaWriter
             percent.Text = wait ? "…" : "0%";
             detail.Text = "";
             note.Text = "";
-            if (wait) Pulse(); else Bar(0);
+            if (wait) bar.Pulse(); else bar.Set(0);
             int active = stepRows.FindIndex(r => r.Item1.Contains(s));
             for (int i = 0; active >= 0 && i < stepRows.Count; i++)
             {
                 var r = stepRows[i];
-                r.Item2.Text = i < active ? "\uE73E" : i == active ? "\uE76C" : "\uEA3A";
-                Res(r.Item2, TextBlock.ForegroundProperty, i < active ? "Green" : "Fg");
+                r.Item2.Text = i < active ? "[x]" : i == active ? "[>]" : "[ ]";
+                Res(r.Item2, TextBlock.ForegroundProperty, i < active ? "Green" : i == active ? "Accent" : "Fg");
                 r.Item3.FontWeight = i == active ? FontWeights.Bold : FontWeights.Normal;
                 r.Item4.Opacity = i > active ? 0.45 : 1;
             }
@@ -846,9 +892,9 @@ namespace OmarchyMediaWriter
 
         void OnProgress(long done, long total, double rate)
         {
-            if (total <= 0) { Pulse(); percent.Text = "…"; detail.Text = Util.HumanSize(done); return; }
+            if (total <= 0) { bar.Pulse(); percent.Text = "…"; detail.Text = Util.HumanSize(done); return; }
             double f = (double)done / total;
-            Bar(f);
+            bar.Set(f);
             percent.Text = Math.Floor(f * 100) + "%";
             string d = Util.HumanSize(done) + " of " + Util.HumanSize(total);
             if (rate > 1)
@@ -864,7 +910,7 @@ namespace OmarchyMediaWriter
             running = false;
             reporter = null;
             SetThreadExecutionState(0x80000000);
-            Bar(0);
+            bar.Set(0);
             progressPage.CanPop = true;
             RefreshDrives();
             if (cancelled)

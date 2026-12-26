@@ -1,0 +1,25 @@
+# Colors of the themes that come with Omarchy (MIT, see LICENSE-omarchy): name mode accent background foreground red green
+afterglow dark #faa968 #05182e #f6dcac #f85525 #028391
+anduril-bluechip dark #3d7bff #0a0b0c #d6d4cd #d8414f #8fa67a
+catppuccin-latte light #1e66f5 #eff1f5 #4c4f69 #d20f39 #40a02b
+catppuccin dark #89b4fa #1e1e2e #cdd6f4 #f38ba8 #a6e3a1
+ethereal dark #7d82d9 #060B1E #ffcead #ED5B5A #92a593
+everforest dark #7fbbb3 #2d353b #d3c6aa #e67e80 #a7c080
+flexoki-light light #205EA6 #FFFCF0 #100F0F #D14D41 #879A39
+gruvbox dark #7daea3 #282828 #d4be98 #ea6962 #a9b665
+hackerman dark #82FB9C #0B0C16 #ddf7ff #50f872 #4fe88f
+jade-horse dark #8bcbb1 #142620 #dfede5 #d88d91 #8bcbb1
+kanagawa dark #dcd7ba #1f1f28 #dcd7ba #c34043 #76946a
+last-horizon dark #b59790 #0c0b0c #FAFCFB #c38b7b #87a9b0
+lumon dark #8bc9eb #16242d #d6e2ee #4d86b0 #5e95bc
+lupine light #3264eb #fafafa #212121 #c900c4 #4a2fd0
+matte-black dark #e68e0d #121212 #bebebe #D35F5F #FFC107
+miasma dark #78824b #222222 #c2c2b0 #685742 #5f875f
+nord dark #81a1c1 #2e3440 #d8dee9 #bf616a #a3be8c
+ristretto dark #f38d70 #2c2525 #e6d9db #fd6883 #adda78
+rose-pine light #56949f #faf4ed #575279 #b4637a #286983
+solitude dark #798186 #101315 #cacccc #565d60 #9fa5a9
+starship dark #ff9f0a #1c1c1e #f5f5f7 #ff5f4a #ff9f0a
+tokyo-night dark #7aa2f7 #1a1b26 #a9b1d6 #f7768e #9ece6a
+vantablack dark #8d8d8d #000000 #ffffff #a4a4a4 #b6b6b6
+white light #6e6e6e #ffffff #000000 #2a2a2a #3a3a3a
