@@ -15,8 +15,39 @@ static class Tests
         Console.WriteLine((ok ? "ok    " : "FAIL  ") + what + (ok ? "" : ": got " + got + ", want " + want));
     }
 
-    static int Main()
+    /// <summary>The real thing, from omarchy.org: stop partway, resume, and check the SHA-256.</summary>
+    static int RealDownload(string id)
     {
+        bool live;
+        var e = Editions.Fetch(out live).Find(x => x.Id == id);
+        Eq(live, true, "release list from omarchy.org");
+        Console.WriteLine("      " + e.Url + ", " + (e.Size == null ? "unknown size" : Util.HumanSize(e.Size.Value)));
+        string dir = Path.Combine(Path.GetTempPath(), "omw-real-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var first = new Reporter();
+            first.OnProgress = (done, total, rate) => { if (done > 10000000) first.Cancel(); };
+            bool stopped = false;
+            try { Downloader.FetchEdition(e, dir, first); } catch (OperationCanceledException) { stopped = true; }
+            Eq(stopped, true, "cancelled partway");
+            // A small file can be complete before the cancel lands, so always leave just the first 5 MB.
+            using (var f = new FileStream(Path.Combine(dir, e.FileName + ".part"), FileMode.Open)) f.SetLength(5000000);
+            bool resumed = false;
+            var second = new Reporter();
+            second.OnStage = x => Console.WriteLine("      " + x);
+            second.OnNote = x => { Console.WriteLine("      " + x); if (x.StartsWith("Resuming at")) resumed = true; };
+            string path = Downloader.FetchEdition(e, dir, second);
+            Eq(resumed, true, "resumed");
+            Eq((long?)new FileInfo(path).Length, e.Size, "complete" + (e.ChecksumUrl == null ? "" : ", and the SHA-256 matches"));
+        }
+        catch (UserError x) { failed++; Console.WriteLine("FAIL  " + x.Message); }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+        return failed;
+    }
+
+    static int Main(string[] args)
+    {
+        if (args.Length == 2 && args[0] == "download") return RealDownload(args[1]);
         Eq(Util.HumanSize(512), "512 B", "size in bytes");
         Eq(Util.HumanSize(6427947008), "6.4 GB", "size in GB");
         Eq(Util.HumanSize(26133323), "26.1 MB", "size in MB");
