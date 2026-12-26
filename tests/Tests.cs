@@ -30,6 +30,8 @@ static class Tests
             bool stopped = false;
             try { Downloader.FetchEdition(e, dir, first); } catch (OperationCanceledException) { stopped = true; }
             Eq(stopped, true, "cancelled partway");
+            // A small file can be complete before the cancel lands, so always leave just the first 5 MB.
+            using (var f = new FileStream(Path.Combine(dir, e.FileName + ".part"), FileMode.Open)) f.SetLength(5000000);
             bool resumed = false;
             var second = new Reporter();
             second.OnStage = x => Console.WriteLine("      " + x);
