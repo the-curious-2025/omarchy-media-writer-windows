@@ -1,0 +1,25 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        shell: cmd
+        run: call build.cmd test
+      - name: Build
+        shell: cmd
+        run: call build.cmd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OmarchyMediaWriter
+          path: dist/OmarchyMediaWriter.exe

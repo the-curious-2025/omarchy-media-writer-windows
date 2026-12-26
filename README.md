@@ -1,31 +1,79 @@
+<div align="center">
+
 # Omarchy Media Writer for Windows
 
-Writes [Omarchy](https://omarchy.org/) to a USB drive, from Windows. This is an unofficial port of [Omarchy Media Writer](https://github.com/TheLinuxITGuy/omarchy-media-writer) by TheLinuxITGuy, which runs on Linux only.
+**Coming from Windows? Make your Omarchy USB drive right here.**
 
-Pick your hardware, plug in a drive and press Write. The app downloads the image, checks it against the SHA-256 that omarchy.org publishes, writes it, and reads the whole thing back to make sure it matches.
+[![Build](https://github.com/the-curious-2025/omarchy-media-writer-windows/actions/workflows/build.yml/badge.svg)](https://github.com/the-curious-2025/omarchy-media-writer-windows/actions/workflows/build.yml)
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-E68E0D?labelColor=121212)
+![One file, no install](https://img.shields.io/badge/one%20file-no%20install-E68E0D?labelColor=121212)
+![MIT license](https://img.shields.io/badge/license-MIT-E68E0D?labelColor=121212)
 
-It is a single file, `OmarchyMediaWriter.exe`, with nothing to install. It needs 64-bit Windows 10 (1903 or newer) or Windows 11.
+<img src="screenshots/home.png" width="560" alt="The first screen: choose your hardware">
 
-Still being tested: so far it has only written to virtual disks, not to a real USB stick.
+</div>
 
-## What it does
+Think Rufus, but only for [Omarchy](https://omarchy.org/). Pick your hardware, plug in a USB drive and press Write. There is no image to hunt for and there are no settings to get wrong.
 
-- Lists every Omarchy edition, straight from omarchy.org.
-- Resumes interrupted downloads, and reuses an image that is already in your Downloads folder.
-- Writes any `.iso` or `.img` you already have.
-- Restores a written drive to plain exFAT storage.
-- Follows the light or dark setting of Windows. To use the colors of an Omarchy theme, copy its `colors.toml` to `%APPDATA%\omarchy-media-writer`.
+This is an unofficial Windows port of [Omarchy Media Writer](https://github.com/TheLinuxITGuy/omarchy-media-writer) by TheLinuxITGuy, which runs on Linux only. The design and the idea are theirs.
 
-## What is different from the Linux version
+> [!NOTE]
+> Still being tested. So far it has only written to virtual disks, not to a real USB stick.
 
-- External hard disks are hidden until you ask for them, and never chosen for you, so a backup disk isn't erased by mistake.
-- Windows asks for permission when the writing starts. The rest of the app runs without administrator rights.
+## How it works
 
-## Build
+1. **Download.** The list of editions comes straight from omarchy.org. If the download gets cut off, it picks up where it stopped.
+2. **Check.** The image is compared with the SHA-256 that omarchy.org publishes.
+3. **Write.** Windows asks for your permission, and the image goes onto the drive.
+4. **Verify.** Everything is read back from the drive and compared, so "ready" means it was really checked.
 
-Run `build.cmd`. It uses the C# compiler that comes with Windows, and puts the app in `dist`. `build.cmd test` runs the tests.
+<div align="center">
+<img src="screenshots/writing.png" width="460" alt="Writing a drive, with speed and time left">
+</div>
 
-## Command line
+It can also write any other `.iso` or `.img` that is meant to be copied to a drive as is, which covers most Linux distros. Windows installers aren't like that, so use Rufus for those. When you're done with a drive, **Restore a drive** turns it back into plain storage.
+
+## It tries hard not to erase the wrong thing
+
+- External hard disks are hidden until you ask for them, and never chosen for you.
+- The disk Windows runs from is never offered.
+- Just before writing, it checks again that the drive is still the one you picked.
+- If another program has a file open on the drive, it stops before touching anything.
+- The partition table is written last, after the rest was verified. A half-written drive never passes for a good one.
+- Only the part that writes to the drive gets administrator rights. The window and the downloads run as you.
+
+## Bring your theme
+
+It follows the light or dark setting of Windows. If you already have a favorite Omarchy theme, copy its `colors.toml` to `%APPDATA%\omarchy-media-writer` and the app changes within a couple of seconds.
+
+| Tokyo Night | Catppuccin | Gruvbox |
+|:---:|:---:|:---:|
+| ![Tokyo Night](screenshots/themes/tokyo-night.png) | ![Catppuccin](screenshots/themes/catppuccin.png) | ![Gruvbox](screenshots/themes/gruvbox.png) |
+| **Hackerman** | **Lumon** | **Windows light** |
+| ![Hackerman](screenshots/themes/hackerman.png) | ![Lumon](screenshots/themes/lumon.png) | ![Windows light](screenshots/themes/light.png) |
+
+## Get it
+
+There is no release yet. To build it, clone the repo and run:
+
+```
+build.cmd
+```
+
+It uses the C# compiler that already comes with Windows, so there is nothing to install first. The app lands in `dist\OmarchyMediaWriter.exe`. You need 64-bit Windows 10 (1903 or newer) or Windows 11.
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| Your USB drive isn't listed | Some sticks and all USB SSDs call themselves hard disks. Turn on **Show external hard disks** and check the name and size |
+| "Another program is using the drive" | Close files and folder windows that are open on it, then try again |
+| "Your internet filter seems to block this download" | Get the image another way and put it in your Downloads folder under its original name. The app will check it and use it |
+| Windows offers to format the drive when it's done | Choose Cancel. Windows just can't read what is on it |
+| The computer won't boot from the drive | Pick the USB drive in the boot menu, and try turning Secure Boot off |
+
+<details>
+<summary>Command line and testing</summary>
 
 ```
 OmarchyMediaWriter IMAGE.iso         open the window ready to write IMAGE.iso
@@ -33,6 +81,10 @@ OmarchyMediaWriter --list-editions   print the editions found on omarchy.org
 OmarchyMediaWriter --list-drives     print the drives that can be written to
 ```
 
-To try it without a USB drive, set `OMW_INCLUDE_VHD=1` and mounted virtual disks are listed too.
+`build.cmd test` runs the tests. To try the app without a USB drive, set `OMW_INCLUDE_VHD=1` and mounted virtual disks are listed too.
 
-MIT licensed, like the original.
+</details>
+
+## License
+
+MIT, like the original. Not affiliated with Omarchy.
