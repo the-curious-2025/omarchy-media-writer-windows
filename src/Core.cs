@@ -21,6 +21,7 @@ namespace OmarchyMediaWriter
     {
         public const string Version = "0.1.0";
         public const string UserAgent = "omarchy-media-writer-windows/" + Version;
+        public const string Author = "https://github.com/the-curious-2025";
         public const string Upstream = "https://github.com/TheLinuxITGuy/omarchy-media-writer";
         public const string Site = "https://omarchy.org/";
         public const string InstallPage = "https://omarchy.org/#install";

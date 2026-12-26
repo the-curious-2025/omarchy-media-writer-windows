@@ -9,5 +9,6 @@ First version for Windows, ported from Omarchy Media Writer for Linux.
 - Restore a written drive to plain storage
 - External hard disks stay hidden until you ask for them
 - Works with the `colors.toml` of any Omarchy theme
+- The author's name and GitHub link are in the About window and the file properties
 
 Tested on virtual disks so far, not yet on a real USB stick.
