@@ -84,4 +84,6 @@ OmarchyMediaWriter --list-drives     print the drives that can be written to
 
 ## License
 
-MIT, like the original. The logo and the theme colors come from [Omarchy](https://github.com/basecamp/omarchy), also MIT ([notice](LICENSE-omarchy)). This project is not affiliated with Omarchy.
+MIT, like the original. The logo and the theme colors come from [Omarchy](https://github.com/basecamp/omarchy), also MIT ([notice](LICENSE-omarchy)).
+
+Omarchy and its logo are trademarks of their owner. This is an unofficial project, not made or endorsed by Omarchy.
