@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A finished Omarchy drive now shows up in Windows as OMARCHY instead of ARCHISO_EFI
+
 ## 0.2.0 beta (2026-12-27)
 
 - A new look, modeled on the Omarchy desktop, with a new pixel icon

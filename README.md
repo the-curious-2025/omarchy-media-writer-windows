@@ -24,7 +24,7 @@ This is an unofficial Windows port of [Omarchy Media Writer](https://github.com/
 
 1. **Download.** The list of editions comes straight from omarchy.org. If the download gets cut off, it picks up where it stopped.
 2. **Check.** The image is compared with the SHA-256 that omarchy.org publishes.
-3. **Write.** Windows asks for your permission, and the image goes onto the drive.
+3. **Write.** Windows asks for your permission, and the image goes onto the drive. When it's done, the drive is called OMARCHY.
 4. **Verify.** Everything is read back from the drive and compared, so "ready" means it was really checked.
 
 <div align="center">

@@ -132,6 +132,8 @@ namespace OmarchyMediaWriter
                 if (drive.Holds(image)) throw new UserError("The image is stored on the drive you want to erase. Move it to another drive first.");
                 if (Padded(total) > drive.Size)
                     throw new UserError("The image is " + Util.HumanSize(total) + " but " + drive.Label + " only holds " + Util.HumanSize(drive.Size) + ".");
+                var name = DriveName.Changes(src);
+                src.Position = 0;
                 bool touched = false;
                 try
                 {
@@ -154,6 +156,7 @@ namespace OmarchyMediaWriter
                             int want = (int)Math.Min(Chunk, total - done), padded = (int)Padded(want);
                             ReadFull(src, data, want);
                             Array.Clear(data, want, padded - want);
+                            DriveName.Apply(name, data, want, (long)i * Chunk);
                             hashes[i] = sha.ComputeHash(data, 0, padded);
                             if (i == 0)
                             {
@@ -281,6 +284,81 @@ namespace OmarchyMediaWriter
             public void Fill(byte[] data, int n) { Marshal.Copy(data, 0, Ptr, n); }
             public void Dispose() { Native.VirtualFree(Ptr, UIntPtr.Zero, 0x8000); }
         }
+    }
+
+    /// <summary>
+    /// Omarchy images call the one partition Windows can show ARCHISO_EFI. Give it Omarchy's name
+    /// on the way to the drive. Nothing looks for it by that name: booting goes by the name and
+    /// date of the ISO itself, which stay as they are.
+    /// </summary>
+    public static class DriveName
+    {
+        const string Old = "ARCHISO_EFI", New = "OMARCHY    ";
+
+        /// <summary>Where in the image to put the new name. Empty for anything that isn't Omarchy.</summary>
+        public static List<long> Changes(Stream s)
+        {
+            var at = new List<long>();
+            if (Text(Read(s, 32769, 5)) != "CD001" || !Text(Read(s, 32808, 32)).StartsWith("OMARCHY")) return at;
+            foreach (long start in Partitions(s))
+            {
+                var b = Read(s, start, 512);
+                int sector = BitConverter.ToUInt16(b, 11), perCluster = b[13];
+                if (b[510] != 0x55 || b[511] != 0xAA || sector < 512 || perCluster == 0) continue;
+                // FAT32 keeps these fields further on than FAT12 and FAT16 do.
+                bool fat32 = BitConverter.ToUInt16(b, 22) == 0;
+                int label = fat32 ? 71 : 43;
+                if (b[label - 5] != 0x29 || Text(b, label, 11) != Old) continue;
+                at.Add(start + label);
+
+                // Windows goes by a second copy, kept as an entry in the root folder.
+                long fat = fat32 ? BitConverter.ToUInt32(b, 36) : BitConverter.ToUInt16(b, 22);
+                long root = BitConverter.ToUInt16(b, 14) + b[16] * fat;
+                if (fat32) root += (BitConverter.ToUInt32(b, 44) - 2L) * perCluster;
+                int length = fat32 ? perCluster * sector : BitConverter.ToUInt16(b, 17) * 32;
+                root = start + root * sector;
+                var entries = Read(s, root, length);
+                for (int i = 0; i < length && entries[i] != 0; i += 32)
+                    if (entries[i + 11] == 0x08 && Text(entries, i, 11) == Old) at.Add(root + i);
+            }
+            return at;
+        }
+
+        /// <summary>Put the name into the part of the image that starts at pos.</summary>
+        public static void Apply(List<long> at, byte[] data, int count, long pos)
+        {
+            foreach (long a in at)
+                for (int i = 0; i < New.Length; i++)
+                    if (a + i >= pos && a + i < pos + count) data[a + i - pos] = (byte)New[i];
+        }
+
+        static List<long> Partitions(Stream s)
+        {
+            var list = new List<long>();
+            var head = Read(s, 0, 1024);
+            if (Text(head, 512, 8) == "EFI PART")
+            {
+                var table = Read(s, BitConverter.ToInt64(head, 512 + 72) * 512, 128 * 128);
+                for (int i = 0; i < table.Length; i += 128) list.Add(BitConverter.ToInt64(table, i + 32) * 512);
+            }
+            else
+                for (int i = 446; i < 510; i += 16) list.Add(BitConverter.ToUInt32(head, i + 8) * 512L);
+            return list.Where(p => p > 0).ToList();
+        }
+
+        /// <summary>What lies outside the image reads as zeros.</summary>
+        static byte[] Read(Stream s, long pos, int count)
+        {
+            var b = new byte[count];
+            if (pos < 0 || pos >= s.Length) return b;
+            s.Position = pos;
+            int n = 0, k;
+            while (n < count && (k = s.Read(b, n, count - n)) > 0) n += k;
+            return b;
+        }
+
+        static string Text(byte[] b) { return Text(b, 0, b.Length); }
+        static string Text(byte[] b, int from, int count) { return Encoding.ASCII.GetString(b, from, count); }
     }
 
     static class Native
