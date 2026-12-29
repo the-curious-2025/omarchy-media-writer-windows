@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 beta (2026-12-30)
 
 - A finished Omarchy drive now shows up in Windows as OMARCHY instead of ARCHISO_EFI
 
