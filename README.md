@@ -18,7 +18,7 @@ Think Rufus, but only for [Omarchy](https://omarchy.org/). Pick your hardware, p
 This is an unofficial Windows port of [Omarchy Media Writer](https://github.com/TheLinuxITGuy/omarchy-media-writer) by TheLinuxITGuy, which runs on Linux only. The idea and the flow are theirs.
 
 > [!NOTE]
-> Still being tested. So far it has only written to virtual disks, not to a real USB stick.
+> Still being tested. It has written a real USB stick, but starting a computer from one hasn't been confirmed yet.
 
 ## How it works
 
