@@ -16,6 +16,9 @@ jobs:
       - name: Test
         shell: cmd
         run: call build.cmd test
+      - name: Write to a virtual drive
+        shell: cmd
+        run: call build.cmd test drive
       - name: Build
         shell: cmd
         run: call build.cmd

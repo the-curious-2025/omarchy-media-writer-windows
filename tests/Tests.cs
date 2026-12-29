@@ -45,8 +45,103 @@ static class Tests
         return failed;
     }
 
+    /// <summary>A small image laid out like Omarchy's: an ISO name and a FAT16 partition called ARCHISO_EFI.</summary>
+    static byte[] Image(string isoName)
+    {
+        const int start = 128, sectors = 40000, fat = 40, root = start + 4 + 2 * fat;
+        var b = new byte[(start + sectors) * 512];
+        Action<int, string> text = (at, s) => System.Text.Encoding.ASCII.GetBytes(s).CopyTo(b, at);
+        Action<int, int, int> number = (at, v, n) => Array.Copy(BitConverter.GetBytes(v), 0, b, at, n);
+        b[446 + 4] = 6; number(446 + 8, start, 4); number(446 + 12, sectors, 4);
+        number(510, 0xAA55, 2);
+        text(32769, "CD001"); text(32808, isoName.PadRight(32));
+        int p = start * 512;
+        b[p] = 0xEB; b[p + 1] = 0x3C; b[p + 2] = 0x90; text(p + 3, "MSDOS5.0");
+        number(p + 11, 512, 2); b[p + 13] = 4; number(p + 14, 4, 2); b[p + 16] = 2; number(p + 17, 512, 2);
+        number(p + 19, sectors, 2); b[p + 21] = 0xF8; number(p + 22, fat, 2);
+        number(p + 24, 63, 2); number(p + 26, 255, 2); number(p + 28, start, 4);
+        b[p + 36] = 0x80; b[p + 38] = 0x29; number(p + 39, 12345, 4); text(p + 43, "ARCHISO_EFIFAT16   ");
+        number(p + 510, 0xAA55, 2);
+        number(p + 4 * 512, -8, 4); number(p + (4 + fat) * 512, -8, 4);
+        text(root * 512, "ARCHISO_EFI"); b[root * 512 + 11] = 8;
+        return b;
+    }
+
+    static string Named(string isoName, int chunk)
+    {
+        var b = Image(isoName);
+        var at = DriveName.Changes(new MemoryStream(b));
+        for (int pos = 0; pos < b.Length; pos += chunk)
+        {
+            var part = new byte[Math.Min(chunk, b.Length - pos)];
+            Array.Copy(b, pos, part, 0, part.Length);
+            DriveName.Apply(at, part, part.Length, pos);
+            part.CopyTo(b, pos);
+        }
+        var clean = Image(isoName);
+        int changed = 0;
+        for (int i = 0; i < b.Length; i++) if (b[i] != clean[i]) changed++;
+        return System.Text.Encoding.ASCII.GetString(b, 128 * 512 + 43, 11) + "|" + System.Text.Encoding.ASCII.GetString(b, 212 * 512, 11) + "|" + changed;
+    }
+
+    /// <summary>Write to a virtual disk and ask Windows what the drive is called. Needs an administrator.</summary>
+    static int VirtualDrive()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "omw-drive-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        string vhd = Path.Combine(dir, "drive.vhdx"), image = Path.Combine(dir, "omarchy.iso");
+        File.WriteAllBytes(image, Image("OMARCHY_202612"));
+        Drives.IncludeVhd = true;
+        var before = Drives.List().ConvertAll(x => x.Key);
+        DiskPart(dir, "create vdisk file=\"" + vhd + "\" maximum=64 type=expandable", "select vdisk file=\"" + vhd + "\"", "attach vdisk");
+        try
+        {
+            Drive d = null;
+            for (int i = 0; i < 40 && d == null; i++)
+            {
+                System.Threading.Thread.Sleep(250);
+                d = Drives.List().Find(x => !before.Contains(x.Key));
+            }
+            if (d == null) { Console.WriteLine("FAIL  the virtual disk didn't show up"); return 1; }
+            DiskWriter.WriteImage(image, d.Number, d.Size, d.Id, new Reporter());
+            string label = null;
+            for (int i = 0; i < 40 && string.IsNullOrEmpty(label); i++)
+            {
+                System.Threading.Thread.Sleep(250);
+                foreach (string v in Native.VolumesOn(d.Number))
+                    using (var q = new System.Management.ManagementObjectSearcher("SELECT DeviceID, Label FROM Win32_Volume"))
+                        foreach (var o in q.Get())
+                            if (((string)o["DeviceID"]).TrimEnd('\\') == v) label = (string)o["Label"];
+            }
+            Eq(label, "OMARCHY", "name Windows shows for the drive");
+        }
+        finally
+        {
+            DiskPart(dir, "select vdisk file=\"" + vhd + "\"", "detach vdisk");
+            Directory.Delete(dir, true);
+        }
+        return failed;
+    }
+
+    static void DiskPart(string dir, params string[] lines)
+    {
+        string script = Path.Combine(dir, "diskpart.txt");
+        File.WriteAllLines(script, lines);
+        using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("diskpart.exe", "/s \"" + script + "\"") { UseShellExecute = false }))
+        {
+            p.WaitForExit();
+            if (p.ExitCode != 0) throw new Exception("diskpart failed");
+        }
+    }
+
     static int Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "drive") return VirtualDrive();
+        if (args.Length == 2 && args[0] == "name")
+        {
+            using (var f = File.OpenRead(args[1])) Console.WriteLine(string.Join(" ", DriveName.Changes(f)));
+            return 0;
+        }
         if (args.Length == 2 && args[0] == "download") return RealDownload(args[1]);
         Eq(Util.HumanSize(512), "512 B", "size in bytes");
         Eq(Util.HumanSize(6427947008), "6.4 GB", "size in GB");
@@ -70,6 +165,11 @@ static class Tests
         var d = new Drive { Letters = { 'E' } };
         Eq(d.Holds(@"e:\x.iso"), true, "image on the target");
         Eq(d.Holds(@"C:\x.iso"), false, "image elsewhere");
+
+        Eq(Named("OMARCHY_202612", 4096), "OMARCHY    |OMARCHY    |22", "drive named after Omarchy, nothing else changed");
+        Eq(Named("OMARCHY_202612", 7), "OMARCHY    |OMARCHY    |22", "name split between chunks");
+        Eq(Named("ARCH_202612", 4096), "ARCHISO_EFI|ARCHISO_EFI|0", "other images left alone");
+        Eq(DriveName.Changes(new MemoryStream(new byte[10])).Count, 0, "tiny image");
 
         // Download, resume, already complete, damaged: against a small local server.
         string dir = Path.Combine(Path.GetTempPath(), "omw-test-" + Guid.NewGuid().ToString("N"));
